@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活页实验室 · LiveBook</title>
+<style>
+  :root { --ink:#3c4250; --paper:#fdfaf1; --line:#e2d9c4; --accent:#cf3f2f; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:var(--ink); background:#efe7d6; overflow:hidden; }
+  #app { display:flex; height:100%; }
+
+  /* 左：清单 */
+  #list { width:330px; flex:0 0 330px; display:flex; flex-direction:column; background:var(--paper); border-right:1px solid var(--line); }
+  #list header { padding:14px 16px 8px; font-weight:600; font-size:15px; border-bottom:1px solid var(--line); }
+  #list header span { font-weight:400; font-size:12px; color:#8a8f9a; margin-left:6px; }
+  #q { margin:10px 12px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font:inherit; }
+  #books { overflow:auto; padding:0 8px 20px; }
+  .bk { margin:10px 8px 2px; font-size:12px; color:#8a8f9a; letter-spacing:.4px; }
+  .ls { display:block; width:100%; text-align:left; padding:5px 8px; border:0; border-radius:7px; background:none; font:inherit; color:var(--ink); cursor:pointer; }
+  .ls:hover { background:#f3ecdb; }
+  .ls.on { background:#f7e3c8; font-weight:600; }
+  .ls small { color:#9aa0aa; font-weight:400; margin-left:6px; }
+  .ls.bad::after { content:"×"; color:#d08a7a; float:right; }
+
+  /* 右：舞台 */
+  #view { position:relative; flex:1; min-width:0; }
+  #c { display:block; width:100%; height:100%; }
+  #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#a9a08c; font-size:15px; pointer-events:none; }
+  #hud { position:absolute; left:18px; top:14px; right:18px; pointer-events:none; }
+  #hud b { font-size:16px; }
+  #hud span { display:block; font-size:12px; color:#8a8072; }
+  #tags { position:absolute; inset:0; pointer-events:none; }
+  #tags div { position:absolute; transform:translate(-50%,-50%); background:#fffdf6; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:12px; }
+
+  #panel { position:absolute; right:16px; top:64px; width:348px; max-height:calc(100% - 96px); overflow:auto; background:var(--paper); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(60,50,30,.14); padding:14px; display:none; }
+  #panel.on { display:block; }
+  #p-ask { font-size:13px; color:#6b6355; padding-bottom:8px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+  #p-body p { margin:0 0 10px; }
+  #p-need { font-size:12.5px; color:#7a6a3e; background:#fbf3dd; border-radius:7px; padding:6px 9px; margin:10px 0; }
+  #p-acts { display:flex; gap:8px; flex-wrap:wrap; }
+  #p-acts button { flex:0 0 auto; padding:5px 12px; border-radius:8px; border:1px solid #cfc4ab; background:#fff; font:inherit; font-size:13px; cursor:pointer; }
+  #p-acts button.primary { background:#3c4250; color:#fff; border-color:#3c4250; }
+  #err { margin-top:10px; font-size:12.5px; color:#a4442f; background:#fbeae6; border-radius:7px; padding:8px 10px; display:none; white-space:pre-wrap; }
+
+  /* 活页自带的控件样式兜底（有些课依赖主站的 CSS） */
+  #p-body .btn-row { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
+  #p-body button.go { padding:4px 10px; border:1px solid #cfc4ab; border-radius:8px; background:#fff; font:inherit; font-size:13px; cursor:pointer; }
+  #p-body button.go.ghost { border-style:dashed; }
+  #p-body input[type=range] { width:100%; }
+  #p-body table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #p-body table td, #p-body table th { border-bottom:1px solid var(--line); padding:3px 4px; text-align:center; }
+  #p-body .readout > div { display:inline-block; margin:0 10px 6px 0; font-size:12.5px; }
+  #p-body .readout b { display:block; font-size:14px; }
+  #p-body .note { font-size:12.5px; color:#6b6355; }
+  #p-data-wrap { margin-top:6px; }
+  .bar-title { font-size:12px; letter-spacing:.6px; color:#8a7f68; margin:8px 0 4px; }
+  #p-data table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #p-data table td, #p-data table th { border-bottom:1px solid var(--line); padding:3px 4px; text-align:center; }
+  #panel .p-fig { font-size:12px; color:#9a8f78; margin-bottom:6px; }
+  #lbar { position:absolute; left:18px; bottom:12px; display:flex; gap:8px; align-items:center; font-size:12px; color:#8a8072; pointer-events:none; }
+  #lbar .lb-steps i { display:inline-block; width:14px; height:3px; margin-right:3px; background:#d8cfba; border-radius:2px; }
+  #lbar .lb-steps i.cur { background:var(--accent); }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="list">
+    <header>活页实验室<span id="count"></span></header>
+    <input id="q" placeholder="搜活页名 / 编号 / 章节…">
+    <div id="books"></div>
+  </aside>
+  <main id="view">
+    <canvas id="c"></canvas>
+    <div id="empty">← 左边挑一张活页，直接在这里跑</div>
+    <div id="tags"></div>
+    <div id="hud"><b id="h-title"></b><span id="h-meta"></span></div>
+    <div id="lbar" class="lbar do"><span>步骤<b class="lb-n"></b></span><span class="lb-steps"><i></i><i></i><i></i></span></div>
+    <div id="panel">
+      <div class="p-fig"></div>
+      <div id="p-ask"></div>
+      <div id="p-body"></div>
+      <div id="p-data-wrap" hidden>
+        <div class="bar-title">观察记录</div>
+        <div id="p-data"></div>
+      </div>
+      <div id="p-notes"></div>
+      <div id="p-need"></div>
+      <div id="p-acts">
+        <button class="primary" id="b-reset">重来</button>
+        <button id="b-frame">重新取景</button>
+      </div>
+      <div id="err"></div>
+    </div>
+  </main>
+</div>
+<script type="module" src="./lab.js"></script>
+</body>
+</html>
